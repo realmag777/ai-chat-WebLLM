@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>WebLLM AI Chat</title>
+    <style>
+        body { font-family: Arial; max-width: 800px; margin: 50px auto; }
+        #messages { height: 400px; overflow-y: auto; border: 1px solid #ccc; padding: 10px; margin-bottom: 10px; }
+        .message { margin: 10px 0; }
+        .user { color: blue; }
+        .ai { color: green; }
+        #input { width: 70%; padding: 10px; }
+        #send { padding: 10px 20px; }
+    </style>
+</head>
+<body>
+    <h1>AI Chat (WebLLM)</h1>
+    <div id="status">Loading model...</div>
+    <div id="messages"></div>
+    <input type="text" id="input" placeholder="Write something...">
+    <button id="send">Send</button>
+
+    <script type="module">
+    import * as webllm from "https://esm.run/@mlc-ai/web-llm";
+
+    const statusDiv = document.getElementById('status');
+    const messagesDiv = document.getElementById('messages');
+    const input = document.getElementById('input');
+    const sendBtn = document.getElementById('send');
+
+    let engine = null;
+    let conversationHistory = [];
+
+    async function init() {
+        statusDiv.textContent = 'Loading model...';
+        
+        engine = await webllm.CreateMLCEngine(
+            "Phi-3.5-mini-instruct-q4f16_1-MLC",
+            {
+                initProgressCallback: (progress) => {
+                    statusDiv.textContent = `Загрузка: ${progress.text || '...'}`;
+                }
+            }
+        );
+
+        statusDiv.textContent = 'Done! You can write.';
+        sendBtn.disabled = false;
+    }
+
+    async function sendMessage() {
+        const userMessage = input.value.trim();
+        if (!userMessage) return;
+
+        // Showing the user's message
+        addMessage('user', userMessage);
+        input.value = '';
+        sendBtn.disabled = true;
+
+        // Add to history
+        conversationHistory.push({ role: "user", content: userMessage });
+
+        try {
+            // We receive a response
+            const reply = await engine.chat.completions.create({ 
+                messages: conversationHistory,
+                temperature: 0.7,
+                max_tokens: 200
+            });
+
+            const aiResponse = reply.choices[0].message.content;
+            
+            // Add to history
+            conversationHistory.push({ role: "assistant", content: aiResponse });
+            
+            // Showing the AI ​​response
+            addMessage('ai', aiResponse);
+        } catch (error) {
+            addMessage('ai', 'Error: ' + error.message);
+        }
+
+        sendBtn.disabled = false;
+    }
+
+    function addMessage(type, text) {
+        const msg = document.createElement('div');
+        msg.className = 'message ' + type;
+        msg.innerHTML = `<strong>${type === 'user' ? 'You' : 'AI'}:</strong> ${text}`;
+        messagesDiv.appendChild(msg);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    sendBtn.addEventListener('click', sendMessage);
+    input.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') sendMessage();
+    });
+
+    sendBtn.disabled = true;
+    init();
+    </script>
+</body>
+</html>
